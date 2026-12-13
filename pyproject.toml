@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "annoted-nerf-project"
+version = "2.1.0"
+description = "Universal hardware, general-dataset NeRF training, inference, 360 HTML viewer, and colored 3D mesh export."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.2.0",
+    "torchvision>=0.17.0",
+    "numpy>=1.24.0",
+    "scipy>=1.11.0",
+    "Pillow>=10.0.0",
+    "opencv-python-headless>=4.8.0",
+    "imageio>=2.31.0",
+    "imageio-ffmpeg>=0.4.9",
+    "matplotlib>=3.7.0",
+    "tqdm>=4.65.0",
+    "psutil>=5.9.0",
+    "configargparse>=1.5.3",
+    "natsort>=8.4.0",
+    "PyMCubes>=0.1.4",
+    "trimesh>=4.0.0",
+    "scikit-image>=0.21.0",
+]
+
+[project.optional-dependencies]
+egl = ["pyrender>=0.1.45"]
+dev = ["pytest>=7.4.0"]
+all = ["pyrender>=0.1.45", "pytest>=7.4.0"]
+
+[project.urls]
+Repository = "https://github.com/vothientoan13579-maker/NeRF-3D-Scene-Reconstruction-Novel-View-Synthesis"
+
+[project.scripts]
+annoted-nerf = "annoted_nerf_project.cli:main"
+annoted-nerf-project = "annoted_nerf_project.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+packages = ["annoted_nerf_project"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v"
