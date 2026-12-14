@@ -1,0 +1,31 @@
+{
+  "expname": "legov1_max_f1",
+  "datadir": "/home/faai/.gemini/antigravity/scratch/annotated_nerf/data/NeRF_dataset/legov1",
+  "dataset_type": "llff",
+  "hwf": [
+    800,
+    800,
+    1102.9560546875
+  ],
+  "K": [
+    [
+      1102.955322265625,
+      0.0,
+      400.0038146972656
+    ],
+    [
+      0.0,
+      1102.955322265625,
+      400.0038146972656
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "near": 0.2113848179578781,
+  "far": 3.8322136402130127,
+  "is_360_scene": true,
+  "has_alphas": true
+}

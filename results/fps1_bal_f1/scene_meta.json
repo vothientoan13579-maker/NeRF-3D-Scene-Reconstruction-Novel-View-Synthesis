@@ -1,0 +1,31 @@
+{
+  "expname": "fps1_bal_f1",
+  "datadir": "/home/faai/.gemini/antigravity/scratch/annotated_nerf/data/NeRF_dataset/fps1",
+  "dataset_type": "llff",
+  "hwf": [
+    1280,
+    720,
+    1180.0640869140625
+  ],
+  "K": [
+    [
+      1180.0638427734375,
+      0.0,
+      360.00067138671875
+    ],
+    [
+      0.0,
+      1178.6927490234375,
+      640.0018920898438
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "near": 1.2000000476837158,
+  "far": 3.463127374649048,
+  "is_360_scene": false,
+  "has_alphas": false
+}

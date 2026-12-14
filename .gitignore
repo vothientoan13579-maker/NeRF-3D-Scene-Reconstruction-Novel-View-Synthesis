@@ -20,3 +20,11 @@ mesh/
 *.obj
 *.dae
 *.mp4
+
+# Track published model/render/mesh artifacts in results/fps1_bal_f1 and results/legov1_max_f1
+!results/
+!results/fps1_bal_f1/
+!results/fps1_bal_f1/**
+!results/legov1_max_f1/
+!results/legov1_max_f1/**
+.DS_Store
