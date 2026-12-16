@@ -1,0 +1,31 @@
+{
+  "expname": "vasedeck_bal_f4",
+  "datadir": "/home/faai/.gemini/antigravity/scratch/annotated_nerf/data/NeRF_dataset/vasedeck",
+  "dataset_type": "llff",
+  "hwf": [
+    756,
+    1008,
+    841.1478881835938
+  ],
+  "K": [
+    [
+      841.1483154296875,
+      0.0,
+      503.9950256347656
+    ],
+    [
+      0.0,
+      841.1491088867188,
+      377.99639892578125
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "near": 0.5237922668457031,
+  "far": 14.612272262573242,
+  "is_360_scene": true,
+  "has_alphas": false
+}

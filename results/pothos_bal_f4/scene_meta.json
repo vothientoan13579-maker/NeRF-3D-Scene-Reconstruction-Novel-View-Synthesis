@@ -1,0 +1,31 @@
+{
+  "expname": "pothos_bal_f4",
+  "datadir": "/home/faai/.gemini/antigravity/scratch/annotated_nerf/data/NeRF_dataset/pothos_org",
+  "dataset_type": "llff",
+  "hwf": [
+    1008,
+    756,
+    768.4656982421875
+  ],
+  "K": [
+    [
+      768.4652099609375,
+      0.0,
+      377.99884033203125
+    ],
+    [
+      0.0,
+      768.4649047851562,
+      503.9980163574219
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "near": 0.45404621958732605,
+  "far": 3.5417728424072266,
+  "is_360_scene": true,
+  "has_alphas": false
+}

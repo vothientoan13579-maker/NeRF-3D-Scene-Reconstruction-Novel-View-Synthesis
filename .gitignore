@@ -21,10 +21,18 @@ mesh/
 *.dae
 *.mp4
 
-# Track published model/render/mesh artifacts in results/fps1_bal_f1 and results/legov1_max_f1
+# Track published model/render/mesh artifacts in results/
 !results/
 !results/fps1_bal_f1/
 !results/fps1_bal_f1/**
 !results/legov1_max_f1/
 !results/legov1_max_f1/**
+!results/moose_bal_f4/
+!results/moose_bal_f4/**
+!results/pinecone_bal_f4/
+!results/pinecone_bal_f4/**
+!results/pothos_bal_f4/
+!results/pothos_bal_f4/**
+!results/vasedeck_bal_f4/
+!results/vasedeck_bal_f4/**
 .DS_Store

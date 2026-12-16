@@ -1,0 +1,31 @@
+{
+  "expname": "pinecone_bal_f4",
+  "datadir": "/home/faai/.gemini/antigravity/scratch/annotated_nerf/data/NeRF_dataset/pinecone",
+  "dataset_type": "llff",
+  "hwf": [
+    756,
+    1008,
+    839.84423828125
+  ],
+  "K": [
+    [
+      839.8438110351562,
+      0.0,
+      503.9971618652344
+    ],
+    [
+      0.0,
+      839.8445434570312,
+      377.9986267089844
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "near": 1.2000000476837158,
+  "far": 15.927775382995605,
+  "is_360_scene": false,
+  "has_alphas": false
+}
