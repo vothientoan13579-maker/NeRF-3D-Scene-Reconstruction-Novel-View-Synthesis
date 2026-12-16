@@ -156,7 +156,7 @@ Inside `--out-dir` (defaults to `<checkpoint_dir>/<expname>_outputs/`):
 | Dataset | Contents | Download Link | CLI Download Command |
 | :--- | :--- | :--- | :--- |
 | **NeRF Example Data** (`~353 MB`) | Blender `lego` + LLFF `fern` | [UCSD Official Mirror (`nerf_example_data.zip`)](http://cseweb.ucsd.edu/~viscomp/projects/LF/papers/ECCV20/nerf/nerf_example_data.zip) | `annoted-nerf download-data --out-dir ./data` |
-| **Full NeRF Synthetic / LLFF / 360** | `nerf_synthetic.zip`, `nerf_llff_data.zip`, `nerf_real_360.zip` | [Hugging Face Mirror (`YouLiXiya/nerf`)](https://huggingface.co/YouLiXiya/nerf/tree/main) | `annoted-nerf download-data --url https://huggingface.co/YouLiXiya/nerf/resolve/main/nerf_synthetic.zip --out-dir ./data` |
+| **Full NeRF Synthetic / LLFF / 360** | `nerf_synthetic.zip`, `nerf_llff_data.zip`, `nerf_real_360.zip` | [Hugging Face Mirror (`datasets/YouLiXiya/nerf`)](https://huggingface.co/datasets/YouLiXiya/nerf/tree/main) | `annoted-nerf download-data --url https://huggingface.co/datasets/YouLiXiya/nerf/resolve/main/nerf_synthetic.zip --out-dir ./data` |
 
 Quick download of the official example archive:
 ```bash
