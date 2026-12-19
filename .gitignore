@@ -29,8 +29,8 @@ mesh/
 !results/legov1_max_f1/**
 !results/moose_bal_f4/
 !results/moose_bal_f4/**
-!results/pinecone_bal_f4/
-!results/pinecone_bal_f4/**
+!results/pinecone_hq_clean/
+!results/pinecone_hq_clean/**
 !results/pothos_bal_f4/
 !results/pothos_bal_f4/**
 !results/vasedeck_bal_f4/
