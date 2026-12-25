@@ -4,6 +4,34 @@ A modular PyTorch implementation of **Neural Radiance Fields (NeRF)** with unive
 
 ---
 
+## Demo: 360° Novel-View Synthesis (`moose_bal_f4`)
+
+Rendered from the bundled [`results/moose_bal_f4`](results/moose_bal_f4/moose_bal_f4_model.pt) checkpoint (`factor=4`, `100,000` iterations on `NVIDIA GB10` in `bfloat16` — Best Val @ step `88,000`: **PSNR 27.72 dB**, **SSIM 0.9373**, **LPIPS 0.0100**, **MSE 0.001793**; Final Train PSNR: **33.13 dB**):
+
+![Moose 360° Multi-View Novel Views](assets/moose/moose_multiview.png)
+
+### Animated 360° Orbit Videos *(click either animation for the full `756×1008` @ 30 FPS MP4)*
+
+| 360° RGB Novel-View Orbit | 360° Disparity Depth Heatmap |
+| :---: | :---: |
+| [![Moose 360° RGB Orbit Video](assets/moose/moose_rgb_orbit.gif)](results/moose_bal_f4/renders/moose_bal_f4_rgb.mp4) | [![Moose 360° Disparity Heatmap Orbit Video](assets/moose/moose_disp_orbit.gif)](results/moose_bal_f4/renders/moose_bal_f4_disp_heatmap.mp4) |
+| [Full RGB MP4 (3.8 MB)](results/moose_bal_f4/renders/moose_bal_f4_rgb.mp4) | [Full Disparity Heatmap MP4 (2.9 MB)](results/moose_bal_f4/renders/moose_bal_f4_disp_heatmap.mp4) |
+
+<details>
+<summary>RGB vs. Disparity comparison image, grayscale depth video, interactive 360° HTML viewer, and quick CLI command</summary>
+
+![Moose RGB vs Disparity Heatmap](assets/moose/moose_rgb_vs_disp.png)
+
+- **Videos & Viewer:** [RGB Orbit MP4](results/moose_bal_f4/renders/moose_bal_f4_rgb.mp4) | [Disparity Heatmap MP4](results/moose_bal_f4/renders/moose_bal_f4_disp_heatmap.mp4) | [Grayscale Disparity MP4](results/moose_bal_f4/renders/moose_bal_f4_disp.mp4) | [Interactive 360° HTML Viewer](results/moose_bal_f4/renders/moose_bal_f4_360_viewer.html)
+- **Reproduce from bundled checkpoint:**
+  ```bash
+  annoted-nerf infer --checkpoint results/moose_bal_f4/moose_bal_f4_model.pt --out-dir outputs/moose_preview
+  ```
+
+</details>
+
+---
+
 ## Table of Contents
 
 1. [Project Structure](#1-project-structure)
@@ -28,6 +56,8 @@ annoted_NeRF_project/
 ├── pyproject.toml                       # Package metadata & `annoted-nerf` console entrypoint
 ├── requirements.txt                     # Core runtime dependencies
 ├── setup.sh                             # Automated `.venv` creation, install, and verification
+├── assets/
+│   └── moose/                           # README demo images & animated 360° orbit GIFs (`moose_bal_f4`)
 ├── results/                             # Pre-trained checkpoints, renders, 360° HTML viewers, and 3D meshes
 │   ├── fps1_bal_f1/
 │   ├── legov1_max_f1/
@@ -323,7 +353,7 @@ res = run_training_pipeline(
 
 - [`annotated_nerf.ipynb`](annotated_nerf.ipynb) — Main end-to-end Google Colab / Jupyter notebook covering hardware auto-detection, COLMAP SfM, training, evaluation, 360° HTML viewer, and 3D mesh export. Includes the background-removed RGBA workflow (alpha premultiplication, 50/50 foreground/background ray balancing with bad-mask exclusion, opacity diagnostics, and opacity-masked disparity rendering), which is also available via the `--premultiply-alpha`, `--balance-fg-bg-rays`, `--bad-bg-img-ids`, and `--disp-opacity-threshold` CLI flags.
 - [`bg_nerf.ipynb`](bg_nerf.ipynb) — Companion notebook for `ZhengPeng7/BiRefNet` foreground segmentation and transparent-background RGBA image preparation.
-- [`nerf_bg_tune (1).ipynb`](nerf_bg_tune%20(1).ipynb) — Companion background-tuned experiment notebook (100k training + axis-aligned bounding-box density masking at inference).
+- [`nerf_bg_tune (1).ipynb`](nerf_bg_tune%20%281%29.ipynb) — Companion background-tuned experiment notebook (100k training + axis-aligned bounding-box density masking at inference).
 
 ---
 
