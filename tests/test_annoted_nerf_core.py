@@ -807,8 +807,8 @@ class TestAnnotedNeRFCore(unittest.TestCase):
             loaded_legacy = checkpoint.load_standalone_model(str(legacy_pt), dev)
             self.assertEqual(loaded_legacy["render_kwargs"]["disp_opacity_threshold"], 0.0)
 
-            # 5. Root annotated_nerf.ipynb structural validation
-            nb_path = PROJECT_ROOT / "annotated_nerf.ipynb"
+            # 5. Notebooks structural validation under notebooks/
+            nb_path = PROJECT_ROOT / "notebooks" / "annotated_nerf.ipynb"
             self.assertTrue(nb_path.is_file())
             nb = json.loads(nb_path.read_text(encoding="utf-8"))
             self.assertGreaterEqual(int(nb.get("nbformat", 0)), 4)
@@ -816,6 +816,12 @@ class TestAnnotedNeRFCore(unittest.TestCase):
             widgets = nb.get("metadata", {}).get("widgets", {}).get("application/vnd.jupyter.widget-state+json", {})
             self.assertIsInstance(widgets.get("state"), dict)
             self.assertGreater(len(widgets["state"]), 0)
+
+            for companion in ("bg_nerf.ipynb", "nerf_bg_tune.ipynb"):
+                comp_path = PROJECT_ROOT / "notebooks" / companion
+                self.assertTrue(comp_path.is_file(), f"Missing notebook: {comp_path}")
+                comp_nb = json.loads(comp_path.read_text(encoding="utf-8"))
+                self.assertGreaterEqual(int(comp_nb.get("nbformat", 0)), 4)
 
 
 if __name__ == "__main__":
