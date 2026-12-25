@@ -374,6 +374,11 @@ def _build_config_from_inputs(
     use_appearance_embed: bool | None = None,
     refine_poses: bool | None = None,
     early_stop_patience: int | None = None,
+    premultiply_alpha: bool | None = None,
+    balance_fg_bg_rays: bool | None = None,
+    fg_alpha_threshold: float | None = None,
+    bad_bg_img_ids=None,
+    disp_opacity_threshold: float | None = None,
 ) -> tuple[NeRFConfig, str]:
     logs_dir = os.path.join(work_dir, "logs")
     if config_file is not None:
@@ -476,6 +481,18 @@ def _build_config_from_inputs(
             cfg.use_batching = False
     if early_stop_patience is not None:
         cfg.early_stop_patience = int(early_stop_patience)
+    if premultiply_alpha is not None:
+        cfg.premultiply_alpha = bool(premultiply_alpha)
+    if balance_fg_bg_rays is not None:
+        cfg.balance_fg_bg_rays = bool(balance_fg_bg_rays)
+    if fg_alpha_threshold is not None:
+        cfg.fg_alpha_threshold = float(fg_alpha_threshold)
+    if bad_bg_img_ids is not None:
+        from .config import _parse_int_id_list
+
+        cfg.bad_bg_img_ids = _parse_int_id_list(bad_bg_img_ids)
+    if disp_opacity_threshold is not None:
+        cfg.disp_opacity_threshold = float(disp_opacity_threshold)
 
     cfg.render_only = bool(render_only)
     cfg.render_test = bool(render_test)
@@ -576,6 +593,11 @@ def run_training_pipeline(
     use_appearance_embed: bool | None = None,
     refine_poses: bool | None = None,
     early_stop_patience: int | None = None,
+    premultiply_alpha: bool | None = None,
+    balance_fg_bg_rays: bool | None = None,
+    fg_alpha_threshold: float | None = None,
+    bad_bg_img_ids=None,
+    disp_opacity_threshold: float | None = None,
     skip_video: bool = False,
     skip_viewer: bool = False,
     show_plots: bool = False,
@@ -625,6 +647,11 @@ def run_training_pipeline(
         use_appearance_embed=use_appearance_embed,
         refine_poses=refine_poses,
         early_stop_patience=early_stop_patience,
+        premultiply_alpha=premultiply_alpha,
+        balance_fg_bg_rays=balance_fg_bg_rays,
+        fg_alpha_threshold=fg_alpha_threshold,
+        bad_bg_img_ids=bad_bg_img_ids,
+        disp_opacity_threshold=disp_opacity_threshold,
     )
 
     data = load_dataset(
@@ -653,6 +680,8 @@ def run_training_pipeline(
                 model_pt_path, device, chunk=cfg.chunk, netchunk=cfg.netchunk, runtime_info=rt_info
             )
             render_kwargs_test = loaded["render_kwargs"]
+            if disp_opacity_threshold is not None:
+                render_kwargs_test["disp_opacity_threshold"] = float(cfg.disp_opacity_threshold)
             print(f"[RENDER_ONLY] Loaded standalone model (step {loaded['global_step']}): {model_pt_path}")
         else:
             _, render_kwargs_test, ro_step = _reload_tar_for_eval(cfg, data, device, tar_path=ft_path)
@@ -764,6 +793,7 @@ def run_checkpoint_inference(
     extract_mesh: bool = False,
     mesh_res: int | None = None,
     render_test: bool = False,
+    disp_opacity_threshold: float | None = None,
     skip_video: bool = False,
     skip_viewer: bool = False,
     show_plots: bool = False,
@@ -809,6 +839,7 @@ def run_checkpoint_inference(
             extract_mesh=extract_mesh,
             mesh_res=mesh_res,
             ft_path=ckpt_path,
+            disp_opacity_threshold=disp_opacity_threshold,
             skip_video=skip_video,
             skip_viewer=skip_viewer,
             show_plots=show_plots,
@@ -830,6 +861,8 @@ def run_checkpoint_inference(
 
     H, W, focal = standalone["hwf"]
     rk = standalone["render_kwargs"]
+    if disp_opacity_threshold is not None:
+        rk["disp_opacity_threshold"] = float(disp_opacity_threshold)
     print(
         f"Loaded standalone model '{expname}' (step={standalone['global_step']}, "
         f"{int(W)}x{int(H)}, focal={float(focal):.1f}, is_360={standalone['is_360_scene']})"

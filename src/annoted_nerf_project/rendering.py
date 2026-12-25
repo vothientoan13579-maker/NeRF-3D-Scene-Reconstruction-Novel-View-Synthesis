@@ -267,6 +267,7 @@ def render(
     pose_refine=None,
     embed_fn=None,
     embeddirs_fn=None,
+    disp_opacity_threshold: float = 0.0,
     **kwargs,
 ):
     del embed_fn, embeddirs_fn
@@ -320,7 +321,11 @@ def render(
         if all_ret[k].ndim > 0:
             all_ret[k] = torch.reshape(all_ret[k], list(sh[:-1]) + list(all_ret[k].shape[1:]))
 
-    return all_ret["rgb_map"], all_ret["disp_map"], all_ret["acc_map"], {
+    disp_map = all_ret["disp_map"]
+    if disp_opacity_threshold and float(disp_opacity_threshold) > 0.0:
+        disp_map = disp_map * (all_ret["acc_map"] > float(disp_opacity_threshold)).to(disp_map.dtype)
+
+    return all_ret["rgb_map"], disp_map, all_ret["acc_map"], {
         k: v for k, v in all_ret.items() if k not in ("rgb_map", "disp_map", "acc_map")
     }
 

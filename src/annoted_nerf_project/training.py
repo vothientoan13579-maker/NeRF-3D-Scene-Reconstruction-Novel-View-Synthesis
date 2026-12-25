@@ -244,6 +244,9 @@ def _prepare_ray_batches(
     ndc: bool = False,
     alphas: np.ndarray | None = None,
     ram_fraction: float = 0.55,
+    balance_fg_bg_rays: bool = False,
+    fg_alpha_threshold: float = 0.5,
+    bad_bg_img_ids: tuple[int, ...] | list[int] | None = None,
 ):
     """Pre-compute training rays into a single contiguous float32 buffer with RAM/VRAM guards.
 
@@ -305,6 +308,40 @@ def _prepare_ray_batches(
     alphas_t = torch.from_numpy(alphas_buf.reshape(-1, 1)) if alphas_buf is not None else None
     ray_img_ids_t = torch.from_numpy(ray_img_ids_buf.reshape(-1))
     del rays_rgb_buf, alphas_buf, ray_img_ids_buf
+
+    if balance_fg_bg_rays:
+        if alphas_t is None:
+            print("[BALANCED RAYS] Warning: balance_fg_bg_rays=True requires RGBA alphas; keeping all rays.")
+        else:
+            bad_ids_list = [int(x) for x in (bad_bg_img_ids or ())]
+            if bad_ids_list:
+                bad_ids_t = torch.tensor(bad_ids_list, device=ray_img_ids_t.device, dtype=ray_img_ids_t.dtype)
+                is_bad = torch.isin(ray_img_ids_t, bad_ids_t).to(alphas_t.device)
+            else:
+                is_bad = torch.zeros(alphas_t.shape[0], dtype=torch.bool, device=alphas_t.device)
+            fg_thresh = float(fg_alpha_threshold)
+            fg_idx = torch.nonzero(alphas_t[:, 0] > fg_thresh, as_tuple=False)[:, 0]
+            bg_idx = torch.nonzero((alphas_t[:, 0] <= fg_thresh) & (~is_bad), as_tuple=False)[:, 0]
+            n_pair = min(int(fg_idx.numel()), int(bg_idx.numel()))
+            n_total_pre = int(alphas_t.shape[0])
+            if n_pair > 0:
+                fg_sel = fg_idx[torch.randperm(int(fg_idx.numel()), device=fg_idx.device)[:n_pair]]
+                bg_sel = bg_idx[torch.randperm(int(bg_idx.numel()), device=bg_idx.device)[:n_pair]]
+                sel_idx = torch.cat([fg_sel, bg_sel], dim=0)
+                n_bad_imgs = int(torch.unique(ray_img_ids_t[is_bad]).numel()) if bad_ids_list else 0
+                print(
+                    f"[BALANCED RAYS] Foreground {int(fg_idx.numel()) / max(1, n_total_pre):.1%} | "
+                    f"excluded bg from {n_bad_imgs} bad train image(s) | "
+                    f"sampled {n_pair:,} fg + {n_pair:,} bg = {2 * n_pair:,} rays"
+                )
+                rays_rgb_t = rays_rgb_t[sel_idx]
+                alphas_t = alphas_t[sel_idx]
+                ray_img_ids_t = ray_img_ids_t[sel_idx]
+            else:
+                print(
+                    f"[BALANCED RAYS] Warning: insufficient foreground ({int(fg_idx.numel())}) or valid "
+                    f"background ({int(bg_idx.numel())}) rays; keeping all {n_total_pre:,} rays."
+                )
 
     rays_on_gpu = False
     total_bytes = (
@@ -444,6 +481,9 @@ def train_nerf(cfg: NeRFConfig, data: dict, device: torch.device, rt_info: dict)
             cfg.keep_rays_on_gpu,
             ndc=use_ndc,
             alphas=alphas,
+            balance_fg_bg_rays=bool(getattr(cfg, "balance_fg_bg_rays", False)),
+            fg_alpha_threshold=float(getattr(cfg, "fg_alpha_threshold", 0.5)),
+            bad_bg_img_ids=getattr(cfg, "bad_bg_img_ids", ()),
         )
         if rays_rgb_t is None:
             use_batching = False

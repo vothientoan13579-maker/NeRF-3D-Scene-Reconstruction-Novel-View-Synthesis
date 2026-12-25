@@ -1369,9 +1369,15 @@ def load_dataset(
         if len(elev_offsets) > 1
         else (abs(float(elev_offsets[0])) if len(elev_offsets) == 1 else 0.0)
     )
+    images_out = images.astype(np.float32)
+    alphas_out = alphas.astype(np.float32) if alphas is not None else None
+    if bool(getattr(cfg, "premultiply_alpha", False)) and alphas_out is not None and not white_bkgd:
+        a = alphas_out if alphas_out.ndim == 4 else alphas_out[..., None]
+        images_out = (images_out * a).astype(np.float32, copy=False)
+
     return {
-        "images": images.astype(np.float32),
-        "alphas": alphas.astype(np.float32) if alphas is not None else None,
+        "images": images_out,
+        "alphas": alphas_out,
         "poses": np.asarray(poses)[:, :3, :4].astype(np.float32),
         "render_poses": render_poses_34,
         "render_poses_xz": render_poses_xz_34,

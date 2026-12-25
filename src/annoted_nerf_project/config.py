@@ -29,6 +29,33 @@ RENDER_TEST = False
 RUN_EXTRACT_MESH = False
 
 
+def _parse_int_id_list(raw) -> tuple[int, ...]:
+    """Parse an int, sequence of ints, or comma-separated ints/ranges (e.g. '17-38') into a tuple of ints."""
+    if raw is None:
+        return ()
+    if isinstance(raw, int):
+        return (int(raw),)
+    if isinstance(raw, (list, tuple, set)):
+        return tuple(dict.fromkeys(int(x) for x in raw))
+    text = str(raw).strip().strip("()[]")
+    if not text or text.lower() in ("none", "null"):
+        return ()
+    out: list[int] = []
+    for tok in text.split(","):
+        part = tok.strip()
+        if not part:
+            continue
+        if "-" in part and not part.startswith("-"):
+            bounds = [b.strip() for b in part.split("-", 1)]
+            if len(bounds) == 2 and bounds[0].lstrip("-").isdigit() and bounds[1].lstrip("-").isdigit():
+                lo, hi = int(bounds[0]), int(bounds[1])
+                step = 1 if lo <= hi else -1
+                out.extend(range(lo, hi + step, step))
+                continue
+        out.append(int(part))
+    return tuple(dict.fromkeys(out))
+
+
 @dataclass
 class NeRFConfig:
     expname: str = "llff_scene"
@@ -82,6 +109,11 @@ class NeRFConfig:
     opacity_loss_weight: float = 5e-3
     distortion_loss_weight: float = 2e-4
     distortion_warmup_iters: int = 1000
+    premultiply_alpha: bool = False
+    balance_fg_bg_rays: bool = False
+    fg_alpha_threshold: float = 0.5
+    bad_bg_img_ids: tuple[int, ...] = ()
+    disp_opacity_threshold: float = 0.0
     refine_poses: bool = False
     pose_lr: float = 1e-4
     use_batching: bool = True
@@ -145,6 +177,7 @@ class NeRFConfig:
             self.spherify = False
         if self.scene_contraction:
             self.no_ndc = True
+        self.bad_bg_img_ids = _parse_int_id_list(self.bad_bg_img_ids)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -481,6 +514,7 @@ def load_nerf_txt_config(
     bool_fields = {
         "use_viewdirs", "pad_embed_to_16", "use_appearance_embed", "white_bkgd",
         "lindisp", "no_ndc", "scene_contraction", "use_occupancy_grid", "refine_poses",
+        "premultiply_alpha", "balance_fg_bg_rays",
         "use_batching", "keep_rays_on_gpu", "use_amp", "use_compile", "use_fused_adam",
         "no_reload", "spherify", "auto_scene_geometry", "auto_scale_lrate_decay",
         "undistort_images", "path_zflat", "use_xz_spiral",
@@ -501,7 +535,8 @@ def load_nerf_txt_config(
     float_fields = {
         "hash_bound", "perturb", "raw_noise_std", "occ_bound", "occ_thre",
         "lrate", "lr_warmup_init_factor", "grad_clip_norm", "opacity_loss_weight",
-        "distortion_loss_weight", "pose_lr", "precrop_frac", "bd_factor",
+        "distortion_loss_weight", "fg_alpha_threshold", "disp_opacity_threshold",
+        "pose_lr", "precrop_frac", "bd_factor",
         "early_stop_min_delta",
     }
 
@@ -521,6 +556,9 @@ def load_nerf_txt_config(
                 parsed_fields["skips"] = ()
             else:
                 parsed_fields["skips"] = tuple(int(tok.strip()) for tok in cleaned.split(",") if tok.strip())
+            continue
+        if k == "bad_bg_img_ids":
+            parsed_fields["bad_bg_img_ids"] = _parse_int_id_list(v)
             continue
         if k in ("ft_path", "i_val"):
             if v in ("None", "none", "null", ""):

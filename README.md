@@ -12,7 +12,8 @@ A modular PyTorch implementation of **Neural Radiance Fields (NeRF)** with unive
 4. [Dataset Download Links & Supported Input Layouts](#4-dataset-download-links--supported-input-layouts)
 5. [Execute Training & Evaluation on a New Dataset](#5-execute-training--evaluation-on-a-new-dataset)
 6. [CLI Reference & Output Artifacts](#6-cli-reference--output-artifacts)
-7. [Running Tests](#7-running-tests)
+7. [Interactive Notebooks](#7-interactive-notebooks)
+8. [Running Tests](#8-running-tests)
 
 ---
 
@@ -20,10 +21,20 @@ A modular PyTorch implementation of **Neural Radiance Fields (NeRF)** with unive
 
 ```text
 annoted_NeRF_project/
+├── annotated_nerf.ipynb                 # Main interactive Colab/Jupyter NeRF notebook (with RGBA FG/BG & disparity updates)
+├── bg_nerf.ipynb                        # Companion BiRefNet RGBA background-removal notebook
+├── nerf_bg_tune (1).ipynb               # Companion background-tuned NeRF notebook (100k + bounding-box density mask)
 ├── main.py                              # Direct CLI launcher (`python main.py ...`)
 ├── pyproject.toml                       # Package metadata & `annoted-nerf` console entrypoint
 ├── requirements.txt                     # Core runtime dependencies
 ├── setup.sh                             # Automated `.venv` creation, install, and verification
+├── results/                             # Pre-trained checkpoints, renders, 360° HTML viewers, and 3D meshes
+│   ├── fps1_bal_f1/
+│   ├── legov1_max_f1/
+│   ├── moose_bal_f4/
+│   ├── pinecone_hq_clean/
+│   ├── pothos_bal_f4/
+│   └── vasedeck_bal_f4/
 ├── src/
 │   └── annoted_nerf_project/
 │       ├── __init__.py                  # Public Python API + MPS fallback bootstrap
@@ -125,6 +136,14 @@ annoted-nerf infer \
   --extract-mesh
 ```
 
+### Option C: Run immediately on a published checkpoint in `results/`
+```bash
+annoted-nerf infer \
+  --checkpoint results/moose_bal_f4/moose_bal_f4_model.pt \
+  --out-dir outputs/moose_preview \
+  --extract-mesh
+```
+
 > **Fast CPU/Laptop Preview:** Pass `--render-factor 2 --orbit-factor 4 --video-frames 60 --mesh-res 96` for rapid results on CPU or Apple Silicon.
 >
 > **Using a `.tar` checkpoint (`best.tar` / `latest.tar`):** Raw `.tar` checkpoints do not bundle camera intrinsics/poses, so pass `--input <dataset_dir>` alongside the checkpoint:
@@ -220,7 +239,23 @@ annoted-nerf train \
   --extract-mesh
 ```
 
-### D. Re-evaluate, Re-render, or Extract Mesh from an Existing Run
+### D. Train on Background-Removed RGBA Captures (Balanced FG/BG Sampling & Masked Disparity)
+For RGBA datasets (e.g., segmented with `bg_nerf.ipynb`), enable alpha premultiplication (`--premultiply-alpha`), 50/50 foreground/background ray balancing (`--balance-fg-bg-rays`), optional exclusion of background rays from specific noisy-mask image IDs (`--bad-bg-img-ids`), and opacity-masked disparity (`--disp-opacity-threshold`):
+```bash
+annoted-nerf train \
+  --input /path/to/images_nobg/Moose \
+  --scene-name moose_nobg \
+  --factor 4 \
+  --iterations 10000 \
+  --premultiply-alpha \
+  --balance-fg-bg-rays \
+  --fg-alpha-threshold 0.5 \
+  --bad-bg-img-ids 17-38 \
+  --disp-opacity-threshold 0.5 \
+  --extract-mesh
+```
+
+### E. Re-evaluate, Re-render, or Extract Mesh from an Existing Run
 ```bash
 # Re-run full held-out test metrics, viewer, and mesh without retraining
 annoted-nerf train \
@@ -237,7 +272,7 @@ annoted-nerf extract-mesh \
   --max-triangles 200000
 ```
 
-### E. Use as a Python Library
+### F. Use as a Python Library
 ```python
 from annoted_nerf_project import run_training_pipeline, run_checkpoint_inference
 
@@ -284,7 +319,15 @@ res = run_training_pipeline(
 
 ---
 
-## 7. Running Tests
+## 7. Interactive Notebooks
+
+- [`annotated_nerf.ipynb`](annotated_nerf.ipynb) — Main end-to-end Google Colab / Jupyter notebook covering hardware auto-detection, COLMAP SfM, training, evaluation, 360° HTML viewer, and 3D mesh export. Includes the background-removed RGBA workflow (alpha premultiplication, 50/50 foreground/background ray balancing with bad-mask exclusion, opacity diagnostics, and opacity-masked disparity rendering), which is also available via the `--premultiply-alpha`, `--balance-fg-bg-rays`, `--bad-bg-img-ids`, and `--disp-opacity-threshold` CLI flags.
+- [`bg_nerf.ipynb`](bg_nerf.ipynb) — Companion notebook for `ZhengPeng7/BiRefNet` foreground segmentation and transparent-background RGBA image preparation.
+- [`nerf_bg_tune (1).ipynb`](nerf_bg_tune%20(1).ipynb) — Companion background-tuned experiment notebook (100k training + axis-aligned bounding-box density masking at inference).
+
+---
+
+## 8. Running Tests
 
 ```bash
 python -m unittest discover -s tests -v

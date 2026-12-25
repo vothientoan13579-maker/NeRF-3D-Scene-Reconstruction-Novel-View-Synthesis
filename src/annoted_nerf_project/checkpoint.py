@@ -229,6 +229,7 @@ def create_nerf(cfg: NeRFConfig, device: torch.device, num_images: int | None = 
     render_kwargs_test = dict(render_kwargs_train)
     render_kwargs_test["perturb"] = 0.0
     render_kwargs_test["raw_noise_std"] = 0.0
+    render_kwargs_test["disp_opacity_threshold"] = float(getattr(cfg, "disp_opacity_threshold", 0.0) or 0.0)
     return render_kwargs_train, render_kwargs_test, start, grad_vars, optimizer
 
 
@@ -454,6 +455,9 @@ def export_standalone_model(
             "use_occupancy_grid": bool(occ_grid is not None),
             "occ_resolution": int(occ_grid.resolution) if occ_grid is not None else 128,
             "occ_bound": float(occ_grid.bound) if occ_grid is not None else bound,
+            "disp_opacity_threshold": float(
+                render_kwargs_test.get("disp_opacity_threshold", getattr(cfg, "disp_opacity_threshold", 0.0)) or 0.0
+            ),
         },
         "scene": {
             "hwf": [int(H), int(W), float(focal)],
@@ -681,6 +685,7 @@ def load_standalone_model(
         "occ_grid": occ_grid,
         "occupancy_grid": occ_grid,
         "appearance_embed": appearance_embed,
+        "disp_opacity_threshold": float(arch.get("disp_opacity_threshold", 0.0) or 0.0),
     }
 
     is_360_scene = bool(scene.get("is_360_scene", arch.get("is_360_scene", not render_kwargs["ndc"])))

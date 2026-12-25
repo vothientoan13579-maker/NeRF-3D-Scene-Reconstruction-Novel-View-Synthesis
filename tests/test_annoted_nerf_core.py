@@ -666,6 +666,157 @@ class TestAnnotedNeRFCore(unittest.TestCase):
             rdr.close()
             self.assertGreater(float((frame0.min(axis=-1) < 235).mean()), 0.10)
 
+    def test_09_rgba_balanced_rays_masked_disparity_and_notebook_valid(self) -> None:
+        rt = runtime.detect_hardware()
+        dev = torch.device("cpu")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+
+            # 1. Config round-trip for RGBA & disparity-masking fields
+            cfg = config.NeRFConfig(
+                expname="rgba_test",
+                basedir=str(tmp / "logs"),
+                datadir=str(tmp / "data"),
+                premultiply_alpha=True,
+                balance_fg_bg_rays=True,
+                fg_alpha_threshold=0.6,
+                bad_bg_img_ids="17-19,21",
+                disp_opacity_threshold=0.5,
+            )
+            self.assertEqual(cfg.bad_bg_img_ids, (17, 18, 19, 21))
+            cfg_rebuilt = config.NeRFConfig.from_dict(cfg.to_dict())
+            self.assertEqual(cfg_rebuilt.bad_bg_img_ids, (17, 18, 19, 21))
+            self.assertTrue(cfg_rebuilt.premultiply_alpha)
+            self.assertTrue(cfg_rebuilt.balance_fg_bg_rays)
+            self.assertAlmostEqual(cfg_rebuilt.fg_alpha_threshold, 0.6)
+            self.assertAlmostEqual(cfg_rebuilt.disp_opacity_threshold, 0.5)
+
+            txt_path = tmp / "rgba.txt"
+            config.write_nerf_txt_config(
+                txt_path,
+                cfg,
+                bad_bg_img_ids="17-19,21",
+            )
+            loaded_txt = config.load_nerf_txt_config(txt_path, rt_info=rt, as_dataclass=True)
+            self.assertTrue(loaded_txt.premultiply_alpha)
+            self.assertTrue(loaded_txt.balance_fg_bg_rays)
+            self.assertAlmostEqual(loaded_txt.fg_alpha_threshold, 0.6)
+            self.assertEqual(loaded_txt.bad_bg_img_ids, (17, 18, 19, 21))
+            self.assertAlmostEqual(loaded_txt.disp_opacity_threshold, 0.5)
+
+            # 2. Balanced foreground/background ray sampling with bad-image background exclusion
+            H_b, W_b = 8, 8
+            imgs_b = np.ones((3, H_b, W_b, 3), dtype=np.float32) * 0.5
+            alphas_b = np.zeros((3, H_b, W_b, 1), dtype=np.float32)
+            alphas_b[:, :2, :5, 0] = 1.0  # 10 foreground rays per image (30 total)
+            poses_b = _make_c2w_orbit(3)[:, :3, :4]
+            K_b = np.array([[10.0, 0.0, 4.0], [0.0, 10.0, 4.0], [0.0, 0.0, 1.0]], dtype=np.float32)
+            rays_t, alphas_t, ids_t, _, _ = training._prepare_ray_batches(
+                imgs_b,
+                poses_b,
+                np.array([0, 1, 2]),
+                H_b,
+                W_b,
+                K_b,
+                None,
+                dev,
+                keep_rays_on_gpu=False,
+                ndc=False,
+                alphas=alphas_b,
+                balance_fg_bg_rays=True,
+                fg_alpha_threshold=0.5,
+                bad_bg_img_ids=(1,),
+            )
+            self.assertIsNotNone(rays_t)
+            n_fg = int((alphas_t[:, 0] > 0.5).sum().item())
+            n_bg = int((alphas_t[:, 0] <= 0.5).sum().item())
+            self.assertEqual(n_fg, 30)
+            self.assertEqual(n_bg, 30)
+            self.assertEqual(int(((ids_t == 1) & (alphas_t[:, 0] <= 0.5)).sum().item()), 0)
+            self.assertGreater(int(((ids_t == 1) & (alphas_t[:, 0] > 0.5)).sum().item()), 0)
+
+            # 3. load_dataset premultiply_alpha=True zeroes RGB on transparent pixels when white_bkgd=False
+            bl_dir = tmp / "blender_rgba"
+            bl_dir.mkdir(parents=True, exist_ok=True)
+            rgba = np.zeros((16, 16, 4), dtype=np.uint8)
+            rgba[..., :3] = [200, 100, 50]
+            rgba[4:12, 4:12, 3] = 255
+            Image.fromarray(rgba, mode="RGBA").save(bl_dir / "r_0.png")
+            c2w_0 = _make_c2w_orbit(1)[0].tolist()
+            tf_data = {
+                "camera_angle_x": 0.8,
+                "frames": [{"file_path": "./r_0", "transform_matrix": c2w_0}] * 4,
+            }
+            for split_name in ("train", "val", "test"):
+                (bl_dir / f"transforms_{split_name}.json").write_text(json.dumps(tf_data), encoding="utf-8")
+
+            bl_cfg_raw = config.make_blender_config(
+                str(bl_dir), white_bkgd=False, testskip=1, premultiply_alpha=False, rt_info=rt
+            )
+            bl_data_raw = datasets.load_dataset(bl_cfg_raw, orbit_elevations_deg=(0.0,), orbit_azimuths=4, runtime_info=rt)
+            self.assertGreater(float(bl_data_raw["images"][0, 0, 0].max()), 0.1)
+
+            bl_cfg_pre = config.make_blender_config(
+                str(bl_dir), white_bkgd=False, testskip=1, premultiply_alpha=True, rt_info=rt
+            )
+            bl_data_pre = datasets.load_dataset(bl_cfg_pre, orbit_elevations_deg=(0.0,), orbit_azimuths=4, runtime_info=rt)
+            self.assertAlmostEqual(float(bl_data_pre["images"][0, 0, 0].max()), 0.0, places=5)
+            self.assertGreater(float(bl_data_pre["images"][0, 8, 8].max()), 0.1)
+
+            # 4. Opacity-masked disparity in rendering.render + standalone .pt round-trip & legacy fallback
+            def _halfspace_query(pts_b, viewdirs, network_fn):
+                sigma = torch.where(pts_b[..., 0:1] < 0.0, torch.full_like(pts_b[..., 0:1], 20.0), torch.zeros_like(pts_b[..., 0:1]))
+                rgb = torch.full((*pts_b.shape[:-1], 3), 0.7, dtype=pts_b.dtype, device=pts_b.device)
+                return torch.cat([rgb, sigma], dim=-1)
+
+            ro = torch.tensor([[[-1.0, 0.0, 0.0], [1.0, 0.0, 0.0]]], dtype=torch.float32)
+            rd = torch.tensor([[[0.0, 0.0, -1.0], [0.0, 0.0, -1.0]]], dtype=torch.float32)
+            K_r = np.array([[10.0, 0.0, 1.0], [0.0, 10.0, 0.5], [0.0, 0.0, 1.0]], dtype=np.float32)
+            _, disp_unmasked, acc_out, _ = rendering.render(
+                1, 2, K_r, chunk=64, rays=(ro, rd), ndc=False, near=0.5, far=1.5,
+                N_samples=8, N_importance=0, network_query_fn=_halfspace_query,
+                network_fn=torch.nn.Identity(), use_viewdirs=False, disp_opacity_threshold=0.0,
+            )
+            _, disp_masked, _, _ = rendering.render(
+                1, 2, K_r, chunk=64, rays=(ro, rd), ndc=False, near=0.5, far=1.5,
+                N_samples=8, N_importance=0, network_query_fn=_halfspace_query,
+                network_fn=torch.nn.Identity(), use_viewdirs=False, disp_opacity_threshold=0.5,
+            )
+            self.assertGreater(float(acc_out[0, 0].item()), 0.5)
+            self.assertLessEqual(float(acc_out[0, 1].item()), 0.5)
+            self.assertAlmostEqual(float(disp_masked[0, 0].item()), float(disp_unmasked[0, 0].item()), places=5)
+            self.assertEqual(float(disp_masked[0, 1].item()), 0.0)
+
+            ckpt_cfg = config.make_demo_config(training_iterations=2, rt_info=rt, disp_opacity_threshold=0.5)
+            ckpt_cfg.basedir = str(tmp / "ckpt_logs")
+            ckpt_cfg.expname = "disp_rt"
+            ckpt_cfg.N_samples = 8
+            ckpt_cfg.N_importance = 8
+            ckpt_cfg.no_reload = True
+            _, rk_test, _, _, _ = checkpoint.create_nerf(ckpt_cfg, dev)
+            self.assertAlmostEqual(rk_test["disp_opacity_threshold"], 0.5)
+            pt_out = tmp / "disp_rt_model.pt"
+            checkpoint.export_standalone_model(ckpt_cfg, bl_data_pre, rk_test, 2, output_path=str(pt_out))
+            loaded_pt = checkpoint.load_standalone_model(str(pt_out), dev)
+            self.assertAlmostEqual(loaded_pt["render_kwargs"]["disp_opacity_threshold"], 0.5)
+
+            legacy_bundle = torch.load(str(pt_out), map_location="cpu", weights_only=False)
+            legacy_bundle["model_arch"].pop("disp_opacity_threshold", None)
+            legacy_pt = tmp / "legacy_no_disp_thresh.pt"
+            torch.save(legacy_bundle, str(legacy_pt))
+            loaded_legacy = checkpoint.load_standalone_model(str(legacy_pt), dev)
+            self.assertEqual(loaded_legacy["render_kwargs"]["disp_opacity_threshold"], 0.0)
+
+            # 5. Root annotated_nerf.ipynb structural validation
+            nb_path = PROJECT_ROOT / "annotated_nerf.ipynb"
+            self.assertTrue(nb_path.is_file())
+            nb = json.loads(nb_path.read_text(encoding="utf-8"))
+            self.assertGreaterEqual(int(nb.get("nbformat", 0)), 4)
+            self.assertEqual(len(nb.get("cells", [])), 77)
+            widgets = nb.get("metadata", {}).get("widgets", {}).get("application/vnd.jupyter.widget-state+json", {})
+            self.assertIsInstance(widgets.get("state"), dict)
+            self.assertGreater(len(widgets["state"]), 0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

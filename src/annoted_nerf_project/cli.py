@@ -96,6 +96,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_train.add_argument("--use-appearance-embed", action="store_true", default=None, help="Enable per-image appearance codes.")
     p_train.add_argument("--refine-poses", action="store_true", default=None, help="Enable SE(3) camera pose refinement.")
     p_train.add_argument("--early-stop-patience", type=int, default=None, help="Validation checks before early stop (0 disables).")
+    p_train.add_argument("--premultiply-alpha", action="store_true", default=None, help="Premultiply RGBA training RGBs by alpha (images *= alphas) when white_bkgd=False.")
+    p_train.add_argument("--balance-fg-bg-rays", action="store_true", default=None, help="Sample a 50/50 split of foreground and background rays using RGBA alphas.")
+    p_train.add_argument("--fg-alpha-threshold", type=float, default=None, help="Alpha cutoff distinguishing foreground from background rays (default: 0.5).")
+    p_train.add_argument("--bad-bg-img-ids", default=None, help="Comma-separated image IDs/ranges (e.g. '17-38') whose background rays are excluded during balanced sampling.")
+    p_train.add_argument("--disp-opacity-threshold", type=float, default=None, help="Zero out test disparity where accumulated ray opacity <= threshold (e.g. 0.5).")
     p_train.add_argument("--ft-path", default=None, help="Explicit .tar checkpoint path to resume or render from.")
     p_train.add_argument("--no-reload", action="store_true", help="Ignore existing checkpoints and train from step 0.")
     p_train.add_argument("--render-only", action="store_true", help="Skip training and reload saved checkpoint for evaluation/renders.")
@@ -132,6 +137,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_infer.add_argument("--render-test", action="store_true", help="Evaluate full test split when --input is provided.")
     p_infer.add_argument("--extract-mesh", action="store_true", help="Also extract colored 3D mesh (.glb/.ply/.obj/.dae + turntable MP4).")
     p_infer.add_argument("--mesh-res", type=int, default=None, help="Marching Cubes resolution N.")
+    p_infer.add_argument("--disp-opacity-threshold", type=float, default=None, help="Zero out disparity where accumulated ray opacity <= threshold (e.g. 0.5).")
     p_infer.add_argument("--skip-video", action="store_true", help="Skip center-ring MP4 export.")
     p_infer.add_argument("--skip-viewer", action="store_true", help="Skip interactive 2D HTML viewer export.")
     p_infer.add_argument("--show-plots", action="store_true", help="Display Matplotlib figures interactively.")
@@ -218,6 +224,11 @@ def main(argv: list[str] | None = None) -> int:
             use_appearance_embed=args.use_appearance_embed,
             refine_poses=args.refine_poses,
             early_stop_patience=args.early_stop_patience,
+            premultiply_alpha=args.premultiply_alpha,
+            balance_fg_bg_rays=args.balance_fg_bg_rays,
+            fg_alpha_threshold=args.fg_alpha_threshold,
+            bad_bg_img_ids=args.bad_bg_img_ids,
+            disp_opacity_threshold=args.disp_opacity_threshold,
             skip_video=args.skip_video,
             skip_viewer=args.skip_viewer,
             show_plots=args.show_plots,
@@ -243,6 +254,7 @@ def main(argv: list[str] | None = None) -> int:
             extract_mesh=args.extract_mesh,
             mesh_res=args.mesh_res,
             render_test=args.render_test,
+            disp_opacity_threshold=args.disp_opacity_threshold,
             skip_video=args.skip_video,
             skip_viewer=args.skip_viewer,
             show_plots=args.show_plots,
